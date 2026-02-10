@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mouad AI - OpenRouter</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Marked.js pour le rendu Markdown -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- FontAwesome pour les icônes -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#1e293b',
+                        dark: '#0f172a',
+                        darker: '#020617',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Personnalisation de la barre de défilement */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b; 
+        }
+
+        /* Styles pour le contenu Markdown */
+        .prose pre {
+            background-color: #1e293b;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            margin-top: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+        .prose code {
+            font-family: monospace;
+            color: #e2e8f0;
+        }
+        .prose p {
+            margin-bottom: 0.5rem;
+        }
+        .prose ul {
+            list-style-type: disc;
+            padding-left: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+        .prose ol {
+            list-style-type: decimal;
+            padding-left: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        /* Animation de chargement */
+        .typing-dot {
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-darker text-gray-100 h-screen flex flex-col font-sans overflow-hidden">
+
+    <!-- En-tête -->
+    <header class="bg-secondary border-b border-gray-700 p-4 flex justify-between items-center shadow-lg z-10">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-primary rounded-full flex items-center justify-center shadow-lg shadow-blue-500/20">
+                <i class="fa-solid fa-robot text-white text-xl"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-lg tracking-wide">Mouad AI</h1>
+                <p class="text-xs text-gray-400">Modèle: arcee-ai/trinity-large-preview:free</p>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="clearChat()" class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors" title="Effacer la conversation">
+                <i class="fa-solid fa-trash-can"></i>
+            </button>
+            <button onclick="openSettings()" class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-colors" title="Paramètres API">
+                <i class="fa-solid fa-gear"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Zone de chat -->
+    <main id="chat-container" class="flex-1 overflow-y-auto p-4 space-y-4 scroll-smooth">
+        <!-- Message de bienvenue par défaut -->
+        <div id="welcome-message" class="flex flex-col items-center justify-center h-full text-center text-gray-400 space-y-4 opacity-70">
+            <i class="fa-solid fa-comments text-6xl mb-4 text-gray-600"></i>
+            <h2 class="text-2xl font-semibold text-gray-200">Bienvenue sur Mouad AI</h2>
+            <p class="max-w-md">Pour commencer, assurez-vous d'avoir configuré votre clé API OpenRouter dans les paramètres (<i class="fa-solid fa-gear"></i>).</p>
+        </div>
+        <!-- Les messages seront insérés ici -->
+    </main>
+
+    <!-- Zone de saisie -->
+    <footer class="bg-secondary border-t border-gray-700 p-4">
+        <div class="max-w-4xl mx-auto relative">
+            <form id="chat-form" onsubmit="handleSubmit(event)" class="flex gap-2 items-end">
+                <div class="flex-1 relative">
+                    <textarea 
+                        id="user-input" 
+                        rows="1" 
+                        placeholder="Écrivez votre message..." 
+                        class="w-full bg-dark border border-gray-600 rounded-xl px-4 py-3 pr-10 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary resize-none transition-all max-h-32 text-gray-100 shadow-inner"
+                        oninput="autoResize(this)"
+                        onkeydown="handleEnter(event)"
+                    ></textarea>
+                </div>
+                <button 
+                    type="submit" 
+                    id="send-btn"
+                    class="bg-primary hover:bg-blue-600 text-white p-3 rounded-xl transition-all shadow-lg shadow-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed h-[50px] w-[50px] flex items-center justify-center"
+                >
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </form>
+            <p class="text-center text-xs text-gray-500 mt-2">L'IA peut faire des erreurs. Vérifiez les informations importantes.</p>
+        </div>
+    </footer>
+
+    <!-- Modal Paramètres -->
+    <div id="settings-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4 transition-opacity duration-300">
+        <div class="bg-secondary border border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl transform transition-all scale-100">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-white"><i class="fa-solid fa-key mr-2 text-primary"></i>Configuration API</h3>
+                <button onclick="closeSettings()" class="text-gray-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-1">Clé API OpenRouter</label>
+                    <input 
+                        type="password" 
+                        id="api-key-input" 
+                        placeholder="sk-or-v1-..." 
+                        class="w-full bg-dark border border-gray-600 rounded-lg p-3 focus:outline-none focus:border-primary text-white font-mono text-sm"
+                    >
+                    <p class="text-xs text-gray-500 mt-2">
+                        La clé est stockée uniquement dans votre navigateur (localStorage).
+                        <a href="https://openrouter.ai/keys" target="_blank" class="text-primary hover:underline">Obtenir une clé ici</a>.
+                    </p>
+                </div>
+                
+                <div class="pt-2">
+                    <button onclick="saveSettings()" class="w-full bg-primary hover:bg-blue-600 text-white font-medium py-2 rounded-lg transition-colors">
+                        Enregistrer
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Template pour les messages (caché) -->
+    <template id="message-template">
+        <div class="message-wrapper w-full flex mb-6">
+            <div class="flex max-w-[85%] md:max-w-[75%] gap-3">
+                <div class="avatar w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold shadow-md">
+                    <!-- Icone ici -->
+                </div>
+                <div class="message-content-box p-3.5 rounded-2xl shadow-sm text-sm md:text-base break-words prose prose-invert max-w-none">
+                    <!-- Contenu Markdown ici -->
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <script>
+        // --- Configuration & État ---
+        const MODEL_ID = "arcee-ai/trinity-large-preview:free";
+        const API_URL = "https://openrouter.ai/api/v1/chat/completions";
+        let chatHistory = [];
+        
+        // --- Éléments DOM ---
+        const chatContainer = document.getElementById('chat-container');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const settingsModal = document.getElementById('settings-modal');
+        const apiKeyInput = document.getElementById('api-key-input');
+        const welcomeMessage = document.getElementById('welcome-message');
+        const messageTemplate = document.getElementById('message-template');
+
+        // --- Initialisation ---
+        window.onload = () => {
+            const savedKey = localStorage.getItem('openrouter_api_key');
+            if (savedKey) {
+                apiKeyInput.value = savedKey;
+            } else {
+                openSettings(); // Ouvre les paramètres si pas de clé
+            }
+            userInput.focus();
+        };
+
+        // --- Gestion de l'API Key ---
+        function openSettings() {
+            settingsModal.classList.remove('hidden');
+            settingsModal.classList.add('flex');
+            apiKeyInput.focus();
+        }
+
+        function closeSettings() {
+            settingsModal.classList.add('hidden');
+            settingsModal.classList.remove('flex');
+        }
+
+        function saveSettings() {
+            const key = apiKeyInput.value.trim();
+            if (key) {
+                localStorage.setItem('openrouter_api_key', key);
+                closeSettings();
+                showSystemToast("Clé API enregistrée avec succès !", "success");
+            } else {
+                showSystemToast("Veuillez entrer une clé valide.", "error");
+            }
+        }
+
+        // --- Logique du Chat ---
+        function autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.min(textarea.scrollHeight, 128) + 'px';
+        }
+
+        function handleEnter(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSubmit(e);
+            }
+        }
+
+        async function handleSubmit(e) {
+            e.preventDefault();
+            const text = userInput.value.trim();
+            const apiKey = localStorage.getItem('openrouter_api_key');
+
+            if (!text) return;
+
+            if (!apiKey) {
+                openSettings();
+                showSystemToast("Une clé API est requise pour envoyer des messages.", "error");
+                return;
+            }
+
+            // UI Updates
+            userInput.value = '';
+            userInput.style.height = 'auto';
+            if (welcomeMessage) welcomeMessage.style.display = 'none';
+            
+            // Ajouter message utilisateur
+            addMessage(text, 'user');
+            
+            // Ajouter indicateur de chargement
+            const loadingId = addLoadingIndicator();
+
+            try {
+                // Préparer l'historique pour l'API
+                const messagesPayload = chatHistory.map(msg => ({
+                    role: msg.role,
+                    content: msg.content
+                }));
+
+                // Appel API
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${apiKey}`,
+                        'Content-Type': 'application/json',
+                        'HTTP-Referer': window.location.href, // Requis par OpenRouter
+                        'X-Title': 'Mouad AI' // Requis par OpenRouter
+                    },
+                    body: JSON.stringify({
+                        model: MODEL_ID,
+                        messages: messagesPayload
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error?.message || `Erreur ${response.status}`);
+                }
+
+                const data = await response.json();
+                const aiContent = data.choices[0].message.content;
+
+                // Retirer loading et afficher réponse
+                removeMessage(loadingId);
+                addMessage(aiContent, 'assistant');
+
+            } catch (error) {
+                removeMessage(loadingId);
+                addMessage(`❌ Erreur: ${error.message}. Vérifiez votre clé API ou réessayez plus tard.`, 'system');
+                console.error(error);
+            }
+        }
+
+        // --- Affichage des messages ---
+        function addMessage(content, role) {
+            // Sauvegarder dans l'historique (sauf si système)
+            if (role !== 'system') {
+                chatHistory.push({ role, content });
+            }
+
+            const clone = messageTemplate.content.cloneNode(true);
+            const wrapper = clone.querySelector('.message-wrapper');
+            const avatar = clone.querySelector('.avatar');
+            const box = clone.querySelector('.message-content-box');
+
+            // Styles selon le rôle
+            if (role === 'user') {
+                wrapper.classList.add('justify-end');
+                wrapper.querySelector('.flex').classList.add('flex-row-reverse');
+                avatar.classList.add('bg-gray-700', 'text-gray-300');
+                avatar.innerHTML = '<i class="fa-solid fa-user"></i>';
+                box.classList.add('bg-primary', 'text-white');
+                box.innerHTML = escapeHtml(content).replace(/\n/g, '<br>');
+            } else if (role === 'assistant') {
+                wrapper.classList.add('justify-start');
+                avatar.classList.add('bg-green-600', 'text-white');
+                avatar.innerHTML = '<i class="fa-solid fa-robot"></i>';
+                box.classList.add('bg-gray-800', 'text-gray-100', 'border', 'border-gray-700');
+                // Rendu Markdown pour l'IA
+                box.innerHTML = marked.parse(content);
+            } else { // System / Error
+                wrapper.classList.add('justify-center');
+                avatar.style.display = 'none';
+                box.classList.add('bg-red-900/50', 'text-red-200', 'text-xs', 'border', 'border-red-800');
+                box.textContent = content;
+            }
+
+            const msgId = 'msg-' + Date.now();
+            wrapper.id = msgId;
+            chatContainer.appendChild(wrapper);
+            scrollToBottom();
+            return msgId;
+        }
+
+        function addLoadingIndicator() {
+            const id = 'loading-' + Date.now();
+            const html = `
+                <div id="${id}" class="message-wrapper w-full flex mb-6 justify-start">
+                    <div class="flex max-w-[75%] gap-3">
+                        <div class="avatar w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center bg-green-600 text-white shadow-md">
+                            <i class="fa-solid fa-robot"></i>
+                        </div>
+                        <div class="bg-gray-800 border border-gray-700 p-4 rounded-2xl shadow-sm flex items-center gap-1 h-10">
+                            <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                            <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                            <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            chatContainer.insertAdjacentHTML('beforeend', html);
+            scrollToBottom();
+            return id;
+        }
+
+        function removeMessage(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        function clearChat() {
+            if (confirm("Voulez-vous vraiment effacer toute la conversation ?")) {
+                chatHistory = [];
+                chatContainer.innerHTML = '';
+                chatContainer.appendChild(welcomeMessage);
+                welcomeMessage.style.display = 'flex';
+            }
+        }
+
+        function scrollToBottom() {
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+        }
+
+        // Petit toast de notification
+        function showSystemToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `fixed top-4 right-4 px-4 py-2 rounded-lg shadow-xl text-sm font-medium transition-all transform translate-y-0 opacity-100 z-50 ${type === 'error' ? 'bg-red-600 text-white' : 'bg-green-600 text-white'}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-20px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
